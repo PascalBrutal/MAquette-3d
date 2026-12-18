@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Maquette 3D IGN — relief 3D</title>
+<style>
+  :root { --fond: #f4f1ea; --encre: #23211d; --doux: #6d675c; --ligne: #d9d3c6; --accent: #2f5d50; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(#cfdbe6, #eef0ec 70%);
+    font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--encre);
+    -webkit-tap-highlight-color: transparent; }
+  #vue { position: fixed; inset: 0; touch-action: none; }
+  #titre { position: fixed; top: 12px; left: 14px; right: 70px; pointer-events: none; }
+  #titre h1 { margin: 0; font-size: 19px; letter-spacing: .01em; text-transform: capitalize; }
+  #titre p { margin: 2px 0 0; color: var(--doux); font-size: 12.5px; }
+  #mesure { margin-top: 6px !important; color: var(--encre) !important; font-weight: 600; }
+  #ouvrir { position: fixed; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--ligne);
+    background: rgba(255,255,255,.85); font-size: 20px; cursor: pointer; }
+  #reglages { position: fixed; left: 12px; bottom: 30px; width: 300px; max-width: calc(100vw - 24px); max-height: calc(100vh - 110px);
+    overflow: auto; background: rgba(250,248,243,.94); border: 1px solid var(--ligne); border-radius: 14px; padding: 12px 14px;
+    backdrop-filter: blur(6px); box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  #reglages.ferme { display: none; }
+  .groupe { margin-bottom: 12px; }
+  .groupe:last-child { margin-bottom: 0; }
+  .etiq { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--doux); margin-bottom: 6px; }
+  .boutons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .boutons button, .bascule { flex: 1 1 auto; min-height: 34px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--ligne);
+    background: #fff; color: var(--encre); font: inherit; cursor: pointer; }
+  .boutons button.actif, .bascule.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+  label.curseur { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 6px 0; font-size: 13px; }
+  label.curseur input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+  label.curseur span:last-of-type { color: var(--doux); font-variant-numeric: tabular-nums; }
+  #credits { position: fixed; right: 10px; bottom: 6px; font-size: 10.5px; color: var(--doux); text-align: right; pointer-events: none; }
+  #noms { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .nom { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 12px; font-weight: 600;
+    color: #fff; background: rgba(35,33,29,.72); padding: 2px 7px; border-radius: 6px; }
+  .nom.repere { background: rgba(200,60,30,.88); }
+  .nom.ancrage { background: rgba(176,110,0,.92); }
+  #mesure .angles { font-weight: 500; color: var(--doux); }
+  .nom.pose { background: rgba(226,74,22,.92); }
+  #bandeau { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); max-width: calc(100vw - 24px);
+    background: rgba(35,33,29,.86); color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 13.5px; text-align: center;
+    pointer-events: none; }
+  .ligne-posee { border-top: 1px solid var(--ligne); padding-top: 8px; margin-top: 8px; font-size: 12.5px; }
+  .ligne-posee b { font-size: 13px; }
+  .ligne-posee .gps { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+  .ligne-posee input { flex: 1 1 auto; min-width: 0; font: 12px ui-monospace, Consolas, monospace; padding: 5px 6px;
+    border: 1px solid var(--ligne); border-radius: 7px; background: #fff; color: var(--encre); }
+  .ligne-posee button { min-height: 30px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--ligne); background: #fff;
+    color: var(--encre); font: inherit; cursor: pointer; }
+  .petit { font-size: 12px; color: var(--doux); margin: 4px 0 0; }
+  .saisie-gps { display: grid; gap: 6px; margin-top: 8px; }
+  .saisie-gps input { width: 100%; font: 13px system-ui, sans-serif; padding: 7px 8px; border: 1px solid var(--ligne); border-radius: 8px;
+    background: #fff; color: var(--encre); }
+  .saisie-gps button { min-height: 34px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff;
+    font: inherit; cursor: pointer; }
+  #err-gps { color: #b3261e; }
+  #attente { position: fixed; inset: 0; display: grid; place-items: center; color: var(--doux); font-size: 15px; }
+  @media (max-width: 700px) {
+    #reglages { left: 8px; right: 8px; width: auto; bottom: 26px; max-height: 52vh; }
+    #titre h1 { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<div id="vue"></div>
+<div id="noms"></div>
+<div id="attente">Chargement du relief…</div>
+<div id="titre">
+  <h1 id="nom"></h1>
+  <p id="date"></p>
+  <p id="mesure"></p>
+</div>
+<button id="ouvrir" title="Réglages" aria-label="Afficher ou masquer les réglages">☰</button>
+<div id="reglages">
+  <div class="groupe">
+    <div class="etiq">Aspect</div>
+    <div class="boutons" id="styles">
+      <button data-style="photo">Photo</button>
+      <button data-style="nature">Herbe et roche</button>
+      <button data-style="platre">Plâtre</button>
+      <button data-style="altitudes">Altitudes</button>
+    </div>
+    <div id="reglages-nature" hidden>
+      <label class="curseur"><span>Roche dès</span><span id="v-roche"></span><input id="roche" type="range"></label>
+      <label class="curseur"><span>Neige dès</span><span id="v-neige"></span><input id="neige" type="range"></label>
+    </div>
+  </div>
+  <div class="groupe">
+    <div class="etiq">Tendre une slackline</div>
+    <div class="boutons">
+      <button class="bascule" id="b-poser">Tendre une slackline</button>
+      <button class="bascule actif" id="b-cercle">Cercle</button>
+      <button class="bascule" id="b-meme">Même altitude</button>
+      <button id="b-effacer" hidden>Tout effacer</button>
+    </div>
+    <p class="petit" id="aide-poser">Touchez le relief au premier ancrage, puis au second.</p>
+    <label class="curseur"><span>Affaissement (% de la portée)</span><span id="v-aff"></span><input id="aff" type="range" min="0" max="10" step="0.5" value="3"></label>
+    <label class="curseur"><span>Hauteur des ancrages</span><span id="v-hanc"></span><input id="hanc" type="range" min="0" max="5" step="0.5" value="1"></label>
+    <label class="curseur"><span>Rayon du cercle autour du 1er ancrage</span><span id="v-rayon"></span><input id="rayon" type="range" min="10" max="600" step="10" value="100"></label>
+    <label class="curseur" id="l-tol" hidden><span>Écart d'altitude permis (même altitude)</span><span id="v-tol"></span><input id="tol" type="range" min="0.5" max="20" step="0.5" value="2"></label>
+    <div class="saisie-gps" id="saisie-gps">
+      <span class="petit">Ou entre deux points GPS (copiés dans Google Maps) :</span>
+      <input id="gps-a" placeholder="A : 42.8875, -0.561639" autocomplete="off" spellcheck="false">
+      <input id="gps-b" placeholder="B : 42°53'20.0&quot;N 0°33'38.0&quot;W" autocomplete="off" spellcheck="false">
+      <button id="b-gps">Tendre entre ces deux points GPS</button>
+      <span class="petit" id="err-gps"></span>
+    </div>
+    <div id="mes-lignes"></div>
+  </div>
+  <div class="groupe">
+    <div class="etiq">Soleil</div>
+    <label class="curseur"><span>Hauteur</span><span id="v-hauteur"></span><input id="hauteur" type="range" min="3" max="80" step="1"></label>
+    <label class="curseur"><span>Direction</span><span id="v-direction"></span><input id="direction" type="range" min="0" max="359" step="1"></label>
+    <label class="curseur"><span>Luminosité</span><span id="v-lum"></span><input id="lum" type="range" min="40" max="200" step="5" value="100"></label>
+  </div>
+  <div class="groupe">
+    <div class="etiq">Relief</div>
+    <div class="boutons">
+      <button class="bascule actif" id="b-noms">Noms</button>
+      <button class="bascule" id="b-arbres" hidden>Arbres</button>
+      <button class="bascule" id="b-slack" hidden>Slackline</button>
+      <button class="bascule" id="b-tourne">Tourner</button>
+      <button id="b-recentrer">Recentrer</button>
+    </div>
+  </div>
+</div>
+<div id="bandeau" hidden></div>
+<div id="credits">Données IGN : LiDAR HD, BD ORTHO, BD TOPO (Licence Ouverte Etalab 2.0)</div>
+
+<!-- Page autonome : écran d'accueil et chargement des données IGN dans le navigateur.
+     Inséré par page_amis.py à la place du fichier de données de la visionneuse. -->
+<style>
+  #accueil { position: fixed; inset: 0; z-index: 20; overflow: auto; background: linear-gradient(#cfdbe6, #f1efe8 60%); }
+  #accueil .boite { max-width: 640px; margin: 7vh auto 24px; padding: 0 16px; }
+  #accueil h2 { font-size: 32px; line-height: 1.08; margin: 0 0 8px; }
+  #accueil .intro { color: var(--doux); font-size: 15px; margin: 0 0 18px; }
+  #accueil form { display: grid; gap: 12px; background: #fff; border: 1px solid var(--ligne); border-radius: 14px; padding: 16px; }
+  #accueil label { display: grid; gap: 4px; font-size: 13.5px; color: var(--doux); }
+  #accueil input { font: 16px system-ui, sans-serif; padding: 10px 12px; border: 1px solid var(--ligne); border-radius: 10px; color: var(--encre); }
+  #accueil .ligne2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  #accueil button { font: 600 16px system-ui, sans-serif; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent);
+    color: #fff; cursor: pointer; }
+  #accueil button:disabled { opacity: .55; cursor: default; }
+  #accueil .erreur { color: #b3261e; min-height: 1.4em; margin: 0; }
+  #etapes { list-style: none; padding: 0; margin: 16px 0 0; }
+  #etapes li { padding: 5px 0; border-top: 1px solid var(--ligne); font-size: 14px; }
+  #etapes li span { color: var(--doux); }
+  #accueil .petit { margin-top: 14px; }
+  #carte { height: min(360px, 52vh); border-radius: 12px; border: 1px solid var(--ligne); margin-bottom: 6px; }
+  #carte-aide { font-size: 13px; color: var(--doux); margin: 0 0 12px; }
+  #funambule { display: block; width: 100%; height: 150px; margin-top: 14px; }
+  #funambule[hidden], #carte[hidden] { display: none; }
+  #autre { position: fixed; top: 62px; right: 12px; z-index: 5; min-height: 34px; padding: 4px 12px; border-radius: 17px;
+    border: 1px solid var(--ligne); background: rgba(255,255,255,.88); font: 13px system-ui, sans-serif; cursor: pointer; }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<div id="accueil">
+  <div class="boite">
+    <h2>Maquette 3D d'un coin de montagne</h2>
+    <p class="intro">Donnez un point GPS et un rayon : la page va chercher chez l'IGN le relief LiDAR HD, la hauteur des arbres,
+      la photo aérienne et les noms de lieux, puis construit la maquette. On peut ensuite y tendre des slacklines.
+      France seulement. Il faut une connexion Internet.</p>
+    <div id="carte"></div>
+    <p id="carte-aide">Naviguez sur la carte (glisser, molette ou deux doigts) et cliquez sur l'endroit voulu : le point GPS se remplit
+      tout seul et le carré rouge montre la zone. Bouton en haut à droite de la carte : plan OpenStreetMap, plan IGN ou photo.</p>
+    <form id="f-zone">
+      <label>Point GPS (clic sur la carte, ou copié dans Google Maps, par exemple 42.8875, -0.561639)
+        <input id="z-point" required autocomplete="off" spellcheck="false" placeholder="42.8875, -0.561639"></label>
+      <div class="ligne2">
+        <label>Rayon autour du point (m)
+          <input id="z-rayon" type="number" min="50" max="400" step="10" value="300" required></label>
+        <label>Nom (facultatif)
+          <input id="z-nom" autocomplete="off" placeholder="par exemple Portalet"></label>
+      </div>
+      <button id="z-go" type="submit">Construire la maquette</button>
+      <p class="erreur" id="z-err" role="alert"></p>
+    </form>
+    <canvas id="funambule" hidden aria-hidden="true"></canvas>
+    <ul id="etapes"></ul>
+    <p class="petit">Données : IGN (LiDAR HD, RGE ALTI, BD ORTHO, BD TOPO), Licence Ouverte Etalab 2.0. Rien n'est enregistré :
+      la maquette est fabriquée dans votre navigateur. Un carré de 600 m (rayon 300 m) demande quelques secondes.</p>
+  </div>
+</div>
+<button id="autre" hidden>↺ Autre endroit</button>
+<script>
+{
+  const $z = (id) => document.getElementById(id);
+  const WMS = "https://data.geopf.fr/wms-r", WFS = "https://data.geopf.fr/wfs/ows";
+  const COUCHE_MNT = "IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93";
+  const COUCHE_MNH = "IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93";
+  const COUCHE_ALTI = "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES";
+  const RAYON_MIN = 50, RAYON_MAX = 400;
+  const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI;
+
+  // ---- GPS ↔ Lambert-93 (mêmes formules que gps.py du programme)
+  const E = 0.08181919104281579, N_ = 0.7256077650532670, C = 11754255.426096, XS = 700000, YS = 12655612.049876;
+  function gpsVersL93(lat, lon) {
+    const phi = rad(lat), s = E * Math.sin(phi);
+    const li = Math.log(Math.tan(Math.PI / 4 + phi / 2) * Math.pow((1 - s) / (1 + s), E / 2));
+    const r = C * Math.exp(-N_ * li), g = N_ * (rad(lon) - rad(3));
+    return [XS + r * Math.sin(g), YS - r * Math.cos(g)];
+  }
+  function l93VersGps(x, y) {
+    const dx = x - XS, dy = y - YS, r = Math.hypot(dx, dy), g = Math.atan2(dx, -dy);
+    const lon = rad(3) + g / N_, li = -Math.log(r / C) / N_;
+    let phi = 2 * Math.atan(Math.exp(li)) - Math.PI / 2;
+    for (let i = 0; i < 20; i++) {
+      const s = E * Math.sin(phi), n = 2 * Math.atan(Math.pow((1 + s) / (1 - s), E / 2) * Math.exp(li)) - Math.PI / 2;
+      if (Math.abs(n - phi) < 1e-13) { phi = n; break; }
+      phi = n;
+    }
+    return [deg(phi), deg(lon)];
+  }
+  // ---- point GPS tapé ou collé (même règle que gps.lire_point_gps)
+  const NB = "\\d+(?:[.,]\\d+)?";
+  const DMS = new RegExp(`(${NB})\\s*°?\\s*(?:(${NB})\\s*['′’]\\s*)?(?:(${NB})\\s*(?:"|″|”|''|“)\\s*)?([NSEOW])`, "gi");
+  function lirePoint(texte) {
+    const s = (texte || "").trim(), n = (v) => (v ? parseFloat(v.replace(",", ".")) : 0);
+    if (!s) throw new Error("tapez un point GPS");
+    let lat = null, lon = null;
+    const m = [...s.matchAll(DMS)];
+    if (m.length && /[°'′’"″NSEOWnseow]/.test(s)) {
+      for (const [, d, mi, se, l] of m) {
+        const v = n(d) + n(mi) / 60 + n(se) / 3600, L = l.toUpperCase();
+        if ("NS".includes(L)) lat = L === "S" ? -v : v; else lon = "WO".includes(L) ? -v : v;
+      }
+      if (lat === null || lon === null) throw new Error("il faut la latitude (N ou S) et la longitude (E ou W)");
+    } else {
+      const nb = s.match(new RegExp(`[-+−]?${NB}`, "g")) || [];
+      if (nb.length !== 2) throw new Error("il faut deux nombres, la latitude puis la longitude (par exemple 42.8875, -0.561639)");
+      [lat, lon] = nb.map((v) => parseFloat(v.replace("−", "-").replace(",", ".")));
+    }
+    if (!(lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10)) throw new Error("ce point n'est pas en France métropolitaine");
+    return [lat, lon];
+  }
+
+  // ---- étapes affichées
+  function etape(texte) {
+    const li = document.createElement("li");
+    li.textContent = "… " + texte;
+    $z("etapes").append(li);
+    return {
+      ok(detail) { li.textContent = "✔ " + texte + " "; if (detail) { const s = document.createElement("span"); s.textContent = detail; li.append(s); } },
+      ko(detail) { li.textContent = "✘ " + texte + " "; const s = document.createElement("span"); s.textContent = detail; li.append(s); },
+    };
+  }
+  // L'IGN répond parfois une erreur passagère (serveur chargé) : on réessaie une fois après une petite pause.
+  const pause = ms => new Promise(f => setTimeout(f, ms));
+  async function demander(url, quoi, attendu) {
+    let message = "";
+    for (let essai = 1; essai <= 2; essai++) {
+      if (essai > 1) await pause(PAUSE_ESSAI);
+      let r;
+      try { r = await fetch(url, { mode: "cors" }); }
+      catch (e) { message = `${quoi} : pas de réponse de l'IGN (Internet coupé ?)`; continue; }
+      if (!r.ok) {
+        message = `${quoi} : l'IGN a répondu ${r.status}`;
+        if (r.status >= 500 || r.status === 429) continue;
+        throw new Error(message);
+      }
+      if (attendu && !attendu.test(r.headers.get("content-type") || "")) { message = `${quoi} : pas d'image reçue`; continue; }
+      return r;
+    }
+    throw new Error(message);
+  }
+  let PAUSE_ESSAI = 1500;
+  const carte = (couche, format, b, l, h) => `${WMS}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${couche}&STYLES=`
+    + `&CRS=EPSG:2154&BBOX=${b.join(",")}&WIDTH=${l}&HEIGHT=${h}&FORMAT=${encodeURIComponent(format)}`;
+
+  // Grille de flottants 32 bits (BIL, petit-boutiste, première ligne = nord). Valeurs hors de -500..9000 = vide (NaN).
+  async function grille(couche, b, n, quoi) {
+    const r = await demander(carte(couche, "image/x-bil;bits=32", b, n, n), quoi);
+    if (/xml|html|json|text/.test(r.headers.get("content-type") || "")) throw new Error(`${quoi} : pas de données ici`);
+    const buf = await r.arrayBuffer();
+    if (buf.byteLength !== n * n * 4) throw new Error(`${quoi} : réponse inattendue (${buf.byteLength} octets)`);
+    const v = new DataView(buf), a = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {     // on retourne : ligne 0 = sud, comme la visionneuse
+      const z = v.getFloat32(((n - 1 - j) * n + i) * 4, true);
+      a[j * n + i] = z > -500 && z < 9000 ? z : NaN;
+    }
+    return a;
+  }
+  function vides(a) { let k = 0; for (const z of a) if (Number.isNaN(z)) k++; return k; }
+  function boucher(a, n) {             // remplit les derniers trous par la moyenne des voisins
+    for (let passe = 0; passe < 200 && vides(a); passe++) {
+      const b = a.slice();
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        if (!Number.isNaN(a[j * n + i])) continue;
+        let s = 0, k = 0;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ii = i + di, jj = j + dj;
+          if (ii >= 0 && ii < n && jj >= 0 && jj < n && !Number.isNaN(a[jj * n + ii])) { s += a[jj * n + ii]; k++; }
+        }
+        if (k) b[j * n + i] = s / k;
+      }
+      a.set(b);
+    }
+  }
+  // Arbres : sommets locaux de la hauteur de végétation (≥ 3 m), à 5 m au moins les uns des autres.
+  function arbresDepuisMnh(h, n, pas) {
+    const cand = [];
+    for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) {
+      const v = h[j * n + i];
+      if (!(v >= 3)) continue;
+      let sommet = true;
+      for (let dj = -2; dj <= 2 && sommet; dj++) for (let di = -2; di <= 2; di++) {
+        const w = h[(j + dj) * n + i + di];
+        if (w > v || (w === v && (dj < 0 || (dj === 0 && di < 0)))) { sommet = false; break; }
+      }
+      if (sommet) cand.push([i * pas, j * pas, v]);
+    }
+    cand.sort((a, b) => b[2] - a[2]);
+    const gardes = [], cases = new Map(), c = 5, cle = (x, y) => `${Math.floor(x / c)},${Math.floor(y / c)}`;
+    for (const [x, y, v] of cand) {
+      let libre = true;
+      for (let a = -1; a <= 1 && libre; a++) for (let b = -1; b <= 1; b++) {
+        for (const [px, py] of cases.get(`${Math.floor(x / c) + a},${Math.floor(y / c) + b}`) || []) {
+          if ((px - x) ** 2 + (py - y) ** 2 < c * c) { libre = false; break; }
+        }
+        if (!libre) break;
+      }
+      if (!libre) continue;
+      gardes.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(Math.min(v, 45) * 10) / 10);
+      const k = cle(x, y);
+      if (!cases.has(k)) cases.set(k, []);
+      cases.get(k).push([x, y]);
+    }
+    return gardes;
+  }
+  function base64(octets) {
+    let s = "";
+    for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode.apply(null, octets.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  const lireDataUrl = (blob) => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = ko; f.readAsDataURL(blob); });
+  const dateFr = (d) => d && d.length >= 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : null;
+  function bboxGps(b, marge = 0) {
+    const coins = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].map(([x, y]) => l93VersGps(x, y));
+    const la = coins.map((c) => c[0]), lo = coins.map((c) => c[1]);
+    return `${Math.min(...lo) - marge},${Math.min(...la) - marge},${Math.max(...lo) + marge},${Math.max(...la) + marge},urn:ogc:def:crs:OGC:1.3:CRS84`;
+  }
+
+  async function construire(lat, lon, rayon, nom) {
+    const [cx, cy] = gpsVersL93(lat, lon);
+    const x0 = Math.round(cx - rayon), y0 = Math.round(cy - rayon), cote = 2 * rayon;
+    const n = cote + 1, pas = 1;                                         // un point par mètre
+    const b = [x0 - 0.5, y0 - 0.5, x0 + cote + 0.5, y0 + cote + 0.5];    // centres des pixels sur les mètres ronds
+    let source = "LiDAR HD";
+    let e = etape("Relief du sol LiDAR HD");
+    let z;
+    try {
+      z = await grille(COUCHE_MNT, b, n, "Relief LiDAR HD");
+      const nv = vides(z);
+      if (nv > 0.5 * z.length) throw new Error("LiDAR HD pas encore publié ici");
+      if (nv) {
+        try {
+          const secours = await grille(COUCHE_ALTI, b, n, "Relief RGE ALTI");
+          for (let i = 0; i < z.length; i++) if (Number.isNaN(z[i])) z[i] = secours[i];
+          e.ok(`(${nv} trous comblés avec le RGE ALTI)`);
+        } catch (_) { e.ok(`(${nv} trous comblés)`); }
+      } else e.ok();
+    } catch (err) {
+      e.ko(`: ${err.message}. On prend le relief RGE ALTI (1 m).`);
+      e = etape("Relief du sol RGE ALTI 1 m");
+      z = await grille(COUCHE_ALTI, b, n, "Relief RGE ALTI");
+      source = "RGE ALTI 1 m";
+      e.ok();
+    }
+    if (vides(z) > 0.5 * z.length) throw new Error("l'IGN n'a pas de relief pour ce point : est-il bien en France ?");
+    boucher(z, n);
+    let zmin = Infinity, zmax = -Infinity;
+    for (const v of z) { if (v < zmin) zmin = v; if (v > zmax) zmax = v; }
+    const q = new Uint16Array(z.length);
+    for (let i = 0; i < z.length; i++) q[i] = Math.round((z[i] - zmin) / Math.max(zmax - zmin, 1e-6) * 65535);
+
+    let arbres = [];
+    e = etape("Hauteur de la végétation (arbres)");
+    try {
+      const h = await grille(COUCHE_MNH, b, n, "Végétation");
+      arbres = arbresDepuisMnh(h, n, pas);
+      e.ok(`(${arbres.length / 3} arbres)`);
+    } catch (err) { e.ko(`: ${err.message} (maquette sans arbres)`); }
+
+    let photo = null;
+    e = etape("Photo aérienne");
+    try {
+      const px = Math.min(2048, Math.round(cote / 0.5));
+      const r = await demander(carte("HR.ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg", [x0, y0, x0 + cote, y0 + cote], px, px), "Photo", /image/);
+      photo = await lireDataUrl(await r.blob());
+      e.ok();
+    } catch (err) { e.ko(`: ${err.message} (maquette sans photo)`); }
+
+    let noms = [];
+    e = etape("Noms de lieux");
+    try {
+      const r = await demander(`${WFS}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:detail_orographique`
+        + `&outputFormat=application/json&srsName=EPSG:2154&COUNT=1000&BBOX=${bboxGps(b)}`, "Noms");
+      for (const f of (await r.json()).features || []) {
+        const p = f.properties || {}, g = f.geometry || {};
+        if (!p.toponyme || g.type !== "Point") continue;
+        let [x, y] = g.coordinates;
+        if (x > 5e6 && y < 2e6) [x, y] = [y, x];
+        if (x >= x0 && x <= x0 + cote && y >= y0 && y <= y0 + cote)
+          noms.push({ nom: String(p.toponyme), nature: p.nature || "", x: Math.round((x - x0) * 100) / 100, y: Math.round((y - y0) * 100) / 100 });
+      }
+      e.ok(`(${noms.length})`);
+    } catch (err) { e.ko(`: ${err.message}`); }
+
+    let acquisition = null;
+    if (source === "LiDAR HD") {
+      try {
+        const r = await fetch(`${WFS}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=IGNF_LIDAR-HD_METADONNEE:metadata`
+          + `&outputFormat=application/json&srsName=EPSG:4326&COUNT=50&BBOX=${bboxGps(b, 0.002)}`, { mode: "cors" });
+        const f = (await r.json()).features || [];
+        const deb = f.map((x) => (x.properties || {}).date_debut_acquisition).filter(Boolean).map((d) => d.slice(0, 10)).sort();
+        const fin = f.map((x) => (x.properties || {}).date_fin_acquisition).filter(Boolean).map((d) => d.slice(0, 10)).sort();
+        if (deb.length) acquisition = deb[0] === fin[fin.length - 1] ? `le ${dateFr(deb[0])}` : `entre le ${dateFr(deb[0])} et le ${dateFr(fin[fin.length - 1])}`;
+      } catch (_) { /* date facultative */ }
+    }
+    return {
+      nom: nom || `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+      acquisition: acquisition || (source === "LiDAR HD" ? null : "(relief RGE ALTI 1 m)"),
+      largeur: cote, hauteur: cote, nx: n, ny: n,
+      zmin: Math.round(zmin * 1000) / 1000, zmax: Math.round(zmax * 1000) / 1000,
+      socle: { forme: "rectangle", cx: rayon, cy: rayon, rx: rayon, ry: rayon },
+      socle_epaisseur: 30, soleil: [25, 135],
+      noms, hauteurs: base64(new Uint8Array(q.buffer)), photo, slacklines: [], arbres,
+      origine: [x0, y0], systeme: "L93", source,
+    };
+  }
+
+  function demarrerVisionneuse() {
+    const code = document.getElementById("code-3d").textContent;
+    const s = document.createElement("script");
+    s.type = "module";
+    s.textContent = code;
+    document.body.append(s);
+  }
+
+  // ---- Carte pour choisir le point : Leaflet + OpenStreetMap (plan IGN et photo IGN au choix)
+  let plan = null, repere = null, carre = null;
+  const tuileIgn = (couche, format) => "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=" + couche
+    + "&STYLE=normal&TILEMATRIXSET=PM&FORMAT=" + format + "&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
+  function carreGps(lat, lon, rayon) {            // le carré de la maquette (côtés en Lambert-93), coins en GPS
+    const [cx, cy] = gpsVersL93(lat, lon);
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => l93VersGps(cx + a * rayon, cy + b * rayon));
+  }
+  function montrerPoint(lat, lon, centrer) {
+    if (!plan) return;
+    const r = Math.min(Math.max(Math.round(+$z("z-rayon").value) || 300, RAYON_MIN), RAYON_MAX);
+    const coins = carreGps(lat, lon, r);
+    if (!repere) {
+      carre = L.polygon(coins, { color: "#d0452f", weight: 2, fillOpacity: 0.08, interactive: false }).addTo(plan);
+      repere = L.circleMarker([lat, lon], { radius: 6, color: "#fff", weight: 2, fillColor: "#d0452f", fillOpacity: 1, interactive: false }).addTo(plan);
+    } else { repere.setLatLng([lat, lon]); carre.setLatLngs(coins); }
+    if (centrer) plan.setView([lat, lon], Math.max(plan.getZoom(), 15));
+  }
+  function choisirPoint(lat, lon) {
+    $z("z-point").value = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+    $z("z-err").textContent = "";
+    montrerPoint(lat, lon, false);
+  }
+  function lireChamp(centrer) {
+    let lat, lon;
+    try { [lat, lon] = lirePoint($z("z-point").value); } catch (_) { return; }
+    montrerPoint(lat, lon, centrer);
+  }
+  function preparerPlan() {
+    if (!window.L) {
+      $z("carte").hidden = true;
+      $z("carte-aide").textContent = "Carte indisponible (pas de connexion ?) : tapez le point GPS ci-dessous.";
+      return;
+    }
+    plan = L.map("carte").setView([46.6, 2.4], 6);
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">contributeurs OpenStreetMap</a>' });
+    const planIgn = L.tileLayer(tuileIgn("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"), { maxZoom: 19, attribution: "© IGN Plan IGN" });
+    const photoIgn = L.tileLayer(tuileIgn("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg"), { maxZoom: 19, attribution: "© IGN BD ORTHO" });
+    // OpenStreetMap refuse les pages ouvertes depuis le disque (pas d'adresse web) : il renvoie des images « Access blocked ».
+    // Page ouverte depuis le disque → plan IGN seulement ; page en ligne → OpenStreetMap d'abord.
+    const enLigne = /^https?:$/.test(location.protocol);
+    if (enLigne) {
+      osm.addTo(plan);
+      L.control.layers({ "OpenStreetMap": osm, "Plan IGN": planIgn, "Photo aérienne IGN": photoIgn }).addTo(plan);
+    } else {
+      planIgn.addTo(plan);
+      L.control.layers({ "Plan IGN": planIgn, "Photo aérienne IGN": photoIgn }).addTo(plan);
+      $z("carte-aide").textContent = "Naviguez sur la carte (glisser, molette ou deux doigts) et cliquez sur l'endroit voulu : le point GPS se remplit "
+        + "tout seul et le carré rouge montre la zone. Bouton en haut à droite de la carte : plan IGN ou photo. "
+        + "(Le plan OpenStreetMap ne s'affiche que sur la page en ligne.)";
+    }
+    let ratees = 0, bonnes = 0;                    // OpenStreetMap muet : on passe au plan IGN
+    osm.on("tileload", () => { bonnes++; });
+    osm.on("tileerror", () => {
+      if (++ratees === 4 && bonnes === 0 && plan.hasLayer(osm)) {
+        plan.removeLayer(osm); planIgn.addTo(plan);
+        $z("carte-aide").textContent = "OpenStreetMap ne répond pas : plan IGN à la place (bouton en haut à droite de la carte pour changer). "
+          + "Cliquez sur l'endroit voulu : le point GPS se remplit tout seul.";
+      }
+    });
+    plan.on("click", (e) => choisirPoint(e.latlng.lat, e.latlng.lng));
+    lireChamp(true);
+  }
+  $z("z-point").addEventListener("change", () => lireChamp(true));
+  $z("z-rayon").addEventListener("input", () => lireChamp(false));
+
+  // ---- Le funambule à l'ombrelle qui traverse pendant le calcul ; le fil plie sous son poids
+  const funambule = (() => {
+    const toile = $z("funambule"), ctx = toile.getContext("2d");
+    let id = 0, debut = 0, images = 0;
+    const ENCRE = "#23211d", FIL = "#6d675c", MAT = "#8a7a62", OMBRELLE = "#d0452f";
+    function trait(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+    function image(t) {
+      const dpr = window.devicePixelRatio || 1, W = toile.clientWidth || 600, H = toile.clientHeight || 150;
+      if (toile.width !== Math.round(W * dpr)) { toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const xa = 16, xb = W - 16, yf = H - 46, L_ = xb - xa;
+      const temps = (t - debut) / 1000;
+      const u = 0.05 + 0.9 * ((temps / 9) % 1);               // traversée en 9 s, puis il recommence
+      const pas = temps * 2 * Math.PI * 1.1;                  // un peu plus d'un pas par seconde
+      // flèche sous le poids : plus grande au milieu du fil, avec un petit rebond à chaque pas
+      const charge = Math.min(24, L_ * 0.045) * 4 * u * (1 - u) * (1 + 0.07 * Math.sin(2 * pas));
+      const repos = Math.min(4, L_ * 0.008);
+      const yFil = (s) => yf + repos * 4 * s * (1 - s) + charge * (s < u ? s / u : (1 - s) / (1 - u));
+      // mâts et haubans
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.strokeStyle = MAT; ctx.lineWidth = 3;
+      trait(xa, yf - 6, xa, H - 6); trait(xb, yf - 6, xb, H - 6);
+      ctx.lineWidth = 1; trait(xa, yf, xa - 12, H - 6); trait(xb, yf, xb + 12, H - 6);
+      // le fil
+      ctx.strokeStyle = FIL; ctx.lineWidth = 1.6; ctx.beginPath();
+      for (let k = 0; k <= 80; k++) {
+        const s = k / 80, x = xa + s * L_;
+        if (k === 0) ctx.moveTo(x, yFil(s)); else ctx.lineTo(x, yFil(s));
+        const k2 = Math.floor(u * 80);
+        if (k === k2) ctx.lineTo(xa + u * L_, yFil(u));
+      }
+      ctx.stroke();
+      // le funambule, pieds sur le fil, qui se balance un peu
+      const x = xa + u * L_, y = yFil(u), balance = 0.07 * Math.sin(pas / 2);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(balance);
+      ctx.strokeStyle = ENCRE; ctx.fillStyle = ENCRE; ctx.lineWidth = 2.6;
+      const hanche = [0, -22], epaule = [0, -40];
+      for (const phase of [0, Math.PI]) {                     // deux jambes en opposition
+        const a = Math.sin(pas + phase), leve = Math.max(0, Math.cos(pas + phase)) * 4;
+        const pied = [a * 6, -leve], genou = [a * 3 + 2, -11 - leve * 0.6];
+        ctx.beginPath(); ctx.moveTo(...hanche); ctx.lineTo(...genou); ctx.lineTo(...pied); ctx.stroke();
+      }
+      trait(...hanche, ...epaule);                             // buste
+      ctx.beginPath(); ctx.arc(0, -47, 5.5, 0, 2 * Math.PI); ctx.fill();   // tête
+      trait(...epaule, -17, -33 + 3 * Math.sin(pas / 2));     // bras tendu pour l'équilibre
+      const main = [7, -53];
+      trait(...epaule, ...main);                               // bras qui tient l'ombrelle
+      // l'ombrelle, qui penche à l'inverse du corps pour rattraper l'équilibre
+      ctx.save(); ctx.translate(...main); ctx.rotate(-2.2 * balance);
+      ctx.lineWidth = 1.6; trait(0, 6, 0, -24);                // manche
+      ctx.beginPath(); ctx.arc(0, 4, 3, 0, Math.PI); ctx.stroke();   // poignée recourbée
+      ctx.fillStyle = OMBRELLE; ctx.beginPath();
+      ctx.arc(0, -16, 19, Math.PI, 2 * Math.PI);               // dôme
+      for (let k = 4; k > 0; k--) {                            // bord festonné
+        const xg = -19 + (k - 1) * 9.5, xd = xg + 9.5;
+        ctx.quadraticCurveTo((xg + xd) / 2, -12, xg, -16);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1;
+      for (const xr of [-9.5, 0, 9.5]) trait(0, -35, xr, -16);   // baleines
+      ctx.restore(); ctx.restore();
+      images++;
+      id = requestAnimationFrame(image);
+    }
+    return {
+      demarrer() { toile.hidden = false; debut = performance.now(); cancelAnimationFrame(id); id = requestAnimationFrame(image);
+        try { toile.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (_) {} },
+      arreter() { cancelAnimationFrame(id); toile.hidden = true; },
+      get images() { return images; },
+      image,
+    };
+  })();
+
+  $z("f-zone").onsubmit = async (ev) => {
+    ev.preventDefault();
+    $z("z-err").textContent = "";
+    let lat, lon;
+    try { [lat, lon] = lirePoint($z("z-point").value); }
+    catch (err) { $z("z-err").textContent = "Point GPS : " + err.message; return; }
+    const rayon = Math.round(+$z("z-rayon").value);
+    if (!(rayon >= RAYON_MIN && rayon <= RAYON_MAX)) { $z("z-err").textContent = `Rayon : entre ${RAYON_MIN} et ${RAYON_MAX} m.`; return; }
+    $z("z-go").disabled = true;
+    $z("etapes").replaceChildren();
+    funambule.demarrer();
+    try {
+      window.RELIEF = await construire(lat, lon, rayon, $z("z-nom").value.trim());
+      try { history.replaceState(null, "", `#${lat.toFixed(6)},${lon.toFixed(6)},${rayon}`); } catch (_) { /* fichier local */ }
+      funambule.arreter();
+      $z("accueil").hidden = true;
+      $z("autre").hidden = false;
+      demarrerVisionneuse();
+    } catch (err) {
+      funambule.arreter();
+      $z("z-err").textContent = "✘ " + err.message;
+      $z("z-go").disabled = false;
+    }
+  };
+  $z("autre").onclick = () => { try { history.replaceState(null, "", location.pathname); } catch (_) {} location.reload(); };
+  // Lien partagé avec la zone : #lat,lon,rayon → on remplit et on lance
+  const m = decodeURIComponent(location.hash.slice(1)).match(/^(-?[\d.]+),(-?[\d.]+),(\d+)$/);
+  if (m) {
+    $z("z-point").value = `${m[1]}, ${m[2]}`;
+    $z("z-rayon").value = m[3];
+    setTimeout(() => $z("f-zone").requestSubmit(), 0);
+  }
+  preparerPlan();
+  window.__chargeur = { lirePoint, gpsVersL93, l93VersGps, arbresDepuisMnh, construire, reglerPause: v => { PAUSE_ESSAI = v; },
+    choisirPoint, carreGps, funambule, plan: () => plan };   // pour les tests
+}
+</script>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="text/plain" id="code-3d">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const R = window.RELIEF;
+const $ = (id) => document.getElementById(id);
+if (!R) { $("attente").textContent = "Fichier donnees.js introuvable : il doit être à côté de index.html."; throw new Error("donnees"); }
+
+// ------------------------------------------------------------------ données
+const W = R.largeur, H = R.hauteur, NX = R.nx, NY = R.ny;
+const PAS_X = W / (NX - 1), PAS_Y = H / (NY - 1);
+const octets = Uint8Array.from(atob(R.hauteurs), (c) => c.charCodeAt(0));
+const brut = new Uint16Array(octets.buffer);
+const Z = new Float32Array(NX * NY);               // vraies altitudes ; ligne 0 = sud
+for (let i = 0; i < Z.length; i++) Z[i] = R.zmin + (brut[i] / 65535) * (R.zmax - R.zmin);
+const EP = R.socle_epaisseur;
+const S = R.socle;
+
+function altitude(x, y) {                           // interpolation bilinéaire, coordonnées locales (m)
+  const fx = Math.min(Math.max(x / PAS_X, 0), NX - 1.0001), fy = Math.min(Math.max(y / PAS_Y, 0), NY - 1.0001);
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+  const a = Z[j * NX + i], b = Z[j * NX + i + 1], c = Z[(j + 1) * NX + i], d = Z[(j + 1) * NX + i + 1];
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+function dansForme(x, y) {
+  const dx = (x - S.cx) / S.rx, dy = (y - S.cy) / S.ry;
+  return S.forme === "rectangle" ? Math.abs(dx) <= 1.0001 && Math.abs(dy) <= 1.0001 : dx * dx + dy * dy <= 1.0001;
+}
+// repère three.js : X = est, Y = haut, Z = sud ; origine au centre du socle, bas du socle à Y = 0
+const exag = 1;                       // exagération du relief : fixée à 1 (curseur retiré le 18/12)
+const versX = (x) => x - S.cx, versZ = (y) => -(y - S.cy);
+const versY = (z) => (z - R.zmin) * exag + EP;
+
+// ------------------------------------------------------------------ scène
+const mobile = Math.min(innerWidth, innerHeight) < 700 || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const rendu = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+rendu.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+rendu.setSize(innerWidth, innerHeight);
+rendu.shadowMap.enabled = true;
+rendu.shadowMap.type = THREE.PCFSoftShadowMap;
+rendu.toneMapping = THREE.ACESFilmicToneMapping;
+rendu.toneMappingExposure = 1.05;
+$("vue").appendChild(rendu.domElement);
+
+const scene = new THREE.Scene();
+const taille = Math.max(S.rx, S.ry) * 2;
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, taille / 500, taille * 30);
+const controles = new OrbitControls(camera, rendu.domElement);
+controles.enableDamping = true;
+controles.maxPolarAngle = Math.PI * 0.495;
+controles.autoRotateSpeed = 0.8;
+
+const ciel = new THREE.HemisphereLight(0xdfe8f5, 0x7a6a55, 0.75);
+scene.add(ciel);
+const soleil = new THREE.DirectionalLight(0xfff4e6, 2.6);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+soleil.shadow.bias = -0.0004;
+soleil.shadow.normalBias = 0.6;
+scene.add(soleil, soleil.target);
+
+// Découpe à la forme du socle (rond, ovale ou rectangle) dans les shaders
+function decoupe(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uC = { value: new THREE.Vector2(0, 0) };
+    sh.uniforms.uR = { value: new THREE.Vector2(S.rx, S.ry) };
+    sh.vertexShader = "varying vec2 vLoc;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n vLoc = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    const test = S.forme === "rectangle" ? "(abs(d.x) > 1.0 || abs(d.y) > 1.0)" : "(dot(d, d) > 1.0)";
+    sh.fragmentShader = "uniform vec2 uC; uniform vec2 uR; varying vec2 vLoc;\n" + sh.fragmentShader.replace("void main() {",
+      "void main() {\n vec2 d = (vLoc - uC) / uR; if " + test + " discard;");
+  };
+  return mat;
+}
+
+// ------------------------------------------------------------------ terrain
+const PAS = mobile && NX * NY > 130000 ? 2 : 1;      // téléphone : un point sur deux
+const cols = Math.floor((NX - 1) / PAS) + 1, lignes = Math.floor((NY - 1) / PAS) + 1;
+const geo = new THREE.BufferGeometry();
+const pos = new Float32Array(cols * lignes * 3), uv = new Float32Array(cols * lignes * 2);
+const couleurs = new Float32Array(cols * lignes * 3);
+const zReel = new Float32Array(cols * lignes), raideur = new Float32Array(cols * lignes);
+for (let j = 0; j < lignes; j++) for (let i = 0; i < cols; i++) {
+  const k = j * cols + i, gi = i * PAS, gj = j * PAS, x = gi * PAS_X, y = gj * PAS_Y;
+  zReel[k] = Z[gj * NX + gi];
+  pos[k * 3] = versX(x); pos[k * 3 + 2] = versZ(y);
+  uv[k * 2] = x / W; uv[k * 2 + 1] = y / H;
+  const gx = (Z[gj * NX + Math.min(gi + 1, NX - 1)] - Z[gj * NX + Math.max(gi - 1, 0)]) / (2 * PAS_X);
+  const gy = (Z[Math.min(gj + 1, NY - 1) * NX + gi] - Z[Math.max(gj - 1, 0) * NX + gi]) / (2 * PAS_Y);
+  raideur[k] = 1 - 1 / Math.sqrt(1 + gx * gx + gy * gy);  // 0 plat, 1 vertical
+}
+const idx = new Uint32Array((cols - 1) * (lignes - 1) * 6);
+let n = 0;
+for (let j = 0; j < lignes - 1; j++) for (let i = 0; i < cols - 1; i++) {
+  const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+  idx[n++] = a; idx[n++] = b; idx[n++] = c; idx[n++] = b; idx[n++] = d; idx[n++] = c;
+}
+geo.setIndex(new THREE.BufferAttribute(idx, 1));
+geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+geo.setAttribute("color", new THREE.BufferAttribute(couleurs, 3));
+
+let texture = null;
+if (R.photo) {
+  texture = new THREE.TextureLoader().load(R.photo, () => dessiner());
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(8, rendu.capabilities.getMaxAnisotropy());
+}
+const matPhoto = decoupe(new THREE.MeshStandardMaterial({ map: texture, color: texture ? 0xffffff : 0x9a9a8a, roughness: 0.95, metalness: 0 }));
+const matPlatre = decoupe(new THREE.MeshStandardMaterial({ color: 0xd8d5ce, roughness: 0.9, metalness: 0 }));
+const matCouleurs = decoupe(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+const terrain = new THREE.Mesh(geo, matPhoto);
+terrain.castShadow = terrain.receiveShadow = true;
+terrain.customDepthMaterial = decoupe(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+scene.add(terrain);
+
+// ------------------------------------------------------------------ arbres (végétation en mode « arbres »)
+// Un arbre = un cône (houppier) et un petit tronc, à l'échelle de sa hauteur mesurée par le LiDAR.
+// Tous les arbres sont dessinés d'un coup (InstancedMesh) : quelques milliers restent légers.
+const arbres = [];
+for (let i = 0, A = R.arbres || []; i + 2 < A.length; i += 3) if (dansForme(A[i], A[i + 1])) arbres.push([A[i], A[i + 1], A[i + 2]]);
+let houppiers = null, troncs = null;
+if (arbres.length) {
+  const geoH = new THREE.ConeGeometry(0.3, 0.8, 7); geoH.translate(0, 0.6, 0);        // de 0,2 à 1 × la hauteur
+  const geoT = new THREE.CylinderGeometry(0.03, 0.05, 0.3, 5); geoT.translate(0, 0.15, 0);
+  houppiers = new THREE.InstancedMesh(geoH, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), arbres.length);
+  troncs = new THREE.InstancedMesh(geoT, new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 1 }), arbres.length);
+  houppiers.castShadow = houppiers.receiveShadow = true;
+  houppiers.frustumCulled = troncs.frustumCulled = false;   // la boîte englobante change avec l'exagération
+  const teinte = new THREE.Color();
+  arbres.forEach(([x, y], k) => {
+    const v = bruit(x * 0.37, y * 0.37);
+    teinte.setRGB(0.035 + 0.025 * v, 0.075 + 0.04 * v, 0.025 + 0.012 * v);   // verts sombres, un peu variés
+    houppiers.setColorAt(k, teinte);
+  });
+  scene.add(houppiers, troncs);
+  $("b-arbres").hidden = false;
+  $("b-arbres").classList.add("actif");
+}
+const gabarit = new THREE.Object3D();
+function placerArbres() {
+  if (!houppiers) return;
+  arbres.forEach(([x, y, h], k) => {
+    gabarit.position.set(versX(x), versY(altitude(x, y)) - 0.4, versZ(y));   // posé sur le terrain affiché
+    gabarit.scale.set(h, h, h);
+    gabarit.updateMatrix();
+    houppiers.setMatrixAt(k, gabarit.matrix);
+    troncs.setMatrixAt(k, gabarit.matrix);
+  });
+  houppiers.instanceMatrix.needsUpdate = troncs.instanceMatrix.needsUpdate = true;
+}
+
+// ------------------------------------------------------------------ socle : parois à strates + fond
+const contour = [];
+if (S.forme === "rectangle") {
+  const x0 = S.cx - S.rx, x1 = S.cx + S.rx, y0 = S.cy - S.ry, y1 = S.cy + S.ry;
+  const pas = Math.min(PAS_X, PAS_Y) * PAS;
+  const cote = (xa, ya, xb, yb) => { const m = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / pas));
+    for (let t = 0; t < m; t++) contour.push([xa + (xb - xa) * t / m, ya + (yb - ya) * t / m]); };
+  cote(x0, y0, x1, y0); cote(x1, y0, x1, y1); cote(x1, y1, x0, y1); cote(x0, y1, x0, y0);
+} else {
+  const m = 720;
+  for (let t = 0; t < m; t++) { const a = (2 * Math.PI * t) / m; contour.push([S.cx + S.rx * Math.cos(a), S.cy + S.ry * Math.sin(a)]); }
+}
+const geoParoi = new THREE.BufferGeometry();
+const posParoi = new Float32Array((contour.length + 1) * 2 * 3);
+const idxParoi = [];
+for (let t = 0; t <= contour.length; t++) {
+  if (t < contour.length) { const a = 2 * t; idxParoi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+}
+geoParoi.setIndex(idxParoi);
+geoParoi.setAttribute("position", new THREE.BufferAttribute(posParoi, 3));
+const matParoi = new THREE.MeshStandardMaterial({ color: 0x7a5a3c, roughness: 0.95, side: THREE.DoubleSide });
+matParoi.onBeforeCompile = (sh) => {
+  sh.vertexShader = "varying vec3 vMonde;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+    "#include <begin_vertex>\n vMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+  sh.fragmentShader = "varying vec3 vMonde;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+    float ond = sin(vMonde.x * 0.045) * 2.2 + sin(vMonde.z * 0.06 + 1.3) * 1.8;
+    float bande = fract((vMonde.y + ond) / 9.0);
+    vec3 c = bande < 0.22 ? vec3(0.24, 0.17, 0.11) : bande < 0.45 ? vec3(0.36, 0.27, 0.18) :
+             bande < 0.60 ? vec3(0.29, 0.22, 0.15) : bande < 0.82 ? vec3(0.44, 0.36, 0.26) : vec3(0.33, 0.30, 0.27);
+    diffuseColor.rgb = c;`);
+};
+const paroi = new THREE.Mesh(geoParoi, matParoi);
+paroi.castShadow = paroi.receiveShadow = true;
+scene.add(paroi);
+const formeFond = new THREE.Shape(contour.map(([x, y]) => new THREE.Vector2(versX(x), -versZ(y))));
+const fond = new THREE.Mesh(new THREE.ShapeGeometry(formeFond), new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 1 }));
+fond.rotation.x = -Math.PI / 2;
+fond.material.side = THREE.DoubleSide;
+scene.add(fond);
+
+// ------------------------------------------------------------------ noms et slackline
+const calqueNoms = $("noms");
+const noms = (R.noms || []).filter((t) => dansForme(t.x, t.y)).map((t) => {
+  const el = document.createElement("div");
+  el.className = "nom" + (t.nature === "repere" ? " repere" : "");
+  el.textContent = t.nom;
+  calqueNoms.appendChild(el);
+  const tige = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+    new THREE.LineBasicMaterial({ color: t.nature === "repere" ? 0xc83c1e : 0x23211d }));
+  scene.add(tige);
+  return { ...t, el, tige, z: altitude(t.x, t.y) };
+});
+const reperes = noms.filter((t) => t.nature === "repere");
+// Slacklines posées dans Blender (bouton « Préparer pour la visionneuse web ») : la vraie ligne,
+// avec sa flèche ; elles remplacent la ligne estimée entre Point 1 et Point 2.
+const slacklines = (R.slacklines || []).map((s, k) => {
+  const couleur = new THREE.Color(s.couleur[0], s.couleur[1], s.couleur[2]);
+  const mat = new THREE.MeshStandardMaterial({ color: couleur, emissive: couleur, emissiveIntensity: 0.55, roughness: 0.5 });
+  const tube = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+  tube.castShadow = true;
+  scene.add(tube);
+  const boules = [0, s.points.length - 1].map(() => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mat);
+    scene.add(b);
+    return b;
+  });
+  for (const [i, n] of [[0, "A"], [s.points.length - 1, "B"]]) {
+    const [x, y, z] = s.points[i], el = document.createElement("div");
+    el.className = "nom ancrage";
+    el.textContent = `Ancrage ${(R.slacklines.length > 1 ? `${k + 1}` : "") + n} · ${Math.round(z)} m`;
+    calqueNoms.appendChild(el);
+    const tige = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+      new THREE.LineBasicMaterial({ color: 0xb06e00 }));
+    scene.add(tige);
+    noms.push({ nom: el.textContent, nature: "ancrage", x, y, z, el, tige, slack: true });
+  }
+  return { ...s, tube, boules };
+});
+let slack = null;
+if (slacklines.length) {
+  const fr = (v) => v.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  const CARD = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+  const angles = (s) => {
+    if (s.inclinaison_deg === undefined) return "";
+    const d = s.denivele_m || 0, haut = d > 0 ? "B" : "A";
+    const pente = Math.abs(d) < 0.05 ? "pente 0°" : `pente ${fr(Math.abs(s.inclinaison_deg))}° (${fr(Math.abs(s.pente_pct))} %), ${haut} plus haut de ${fr(Math.abs(d))} m`;
+    return `<br><span class="angles">${pente} · orientation A → B ${Math.round(s.azimut_deg)}° (${CARD[Math.round(((s.azimut_deg % 360) + 360) % 360 / 22.5) % 16]})`
+      + ` · angle aux ancrages ${fr(s.angle_ancrage_deg)}°</span>`;
+  };
+  $("mesure").innerHTML = slacklines.map((s, k) => `${slacklines.length > 1 ? `Slackline ${k + 1}` : "Slackline"} : portée ${fr(s.portee_m)} m, `
+    + `flèche ${fr(s.fleche_m)} m, d'ancrage à ancrage ${fr(s.ancrages_m)} m` + angles(s)).join("<br>");
+  $("b-slack").hidden = false;
+  $("b-slack").classList.add("actif");
+} else if (reperes.length === 2) {
+  const [a, b] = reperes;
+  const plat = Math.hypot(b.x - a.x, b.y - a.y), dz = b.z - a.z;
+  $("mesure").textContent = `${a.nom} → ${b.nom} : ${Math.hypot(plat, dz).toFixed(1)} m (à plat ${plat.toFixed(1)} m, dénivelé ${dz >= 0 ? "+" : ""}${dz.toFixed(1)} m)`;
+  slack = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffb000 }));
+  scene.add(slack);
+  $("b-slack").hidden = false;
+  $("b-slack").classList.add("actif");
+}
+
+// ------------------------------------------------------------------ GPS des ancrages (Lambert-93 ou LV95 → WGS84)
+const ORIG = R.origine || null, SYS = R.systeme || "L93";
+const CARD16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+const frn = (v, d = 1) => (+v).toLocaleString("fr-FR", { maximumFractionDigits: d });
+const deg = (r) => r * 180 / Math.PI, rad = (d) => d * Math.PI / 180;
+function l93VersGps(x, y) {
+  const E = 0.08181919104281579, N = 0.7256077650532670, C = 11754255.426096, XS = 700000, YS = 12655612.049876;
+  const dx = x - XS, dy = y - YS, r = Math.hypot(dx, dy), g = Math.atan2(dx, -dy);
+  const lon = rad(3) + g / N, li = -Math.log(r / C) / N;
+  let phi = 2 * Math.atan(Math.exp(li)) - Math.PI / 2;
+  for (let i = 0; i < 20; i++) {
+    const s = E * Math.sin(phi), n = 2 * Math.atan(Math.pow((1 + s) / (1 - s), E / 2) * Math.exp(li)) - Math.PI / 2;
+    if (Math.abs(n - phi) < 1e-13) { phi = n; break; }
+    phi = n;
+  }
+  return [deg(phi), deg(lon)];
+}
+function lv95VersGps(e, n) {
+  const y = (e - 2600000) / 1e6, x = (n - 1200000) / 1e6;
+  const l = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y ** 3;
+  const p = 16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3;
+  return [p * 100 / 36, l * 100 / 36];
+}
+function gpsVersL93(lat, lon) {
+  const E = 0.08181919104281579, N = 0.7256077650532670, C = 11754255.426096, XS = 700000, YS = 12655612.049876;
+  const phi = rad(lat), s = E * Math.sin(phi);
+  const li = Math.log(Math.tan(Math.PI / 4 + phi / 2) * Math.pow((1 - s) / (1 + s), E / 2));
+  const r = C * Math.exp(-N * li), g = N * (rad(lon) - rad(3));
+  return [XS + r * Math.sin(g), YS - r * Math.cos(g)];
+}
+function gpsVersLv95(lat, lon) {
+  const p = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
+  return [2600072.37 + 211455.93 * l - 10938.51 * l * p - 0.36 * l * p * p - 44.54 * l ** 3,
+    1200147.07 + 308807.95 * p + 3745.25 * l * l + 76.63 * p * p - 194.56 * l * l * p + 119.79 * p ** 3];
+}
+function gpsVersZone(lat, lon) {          // → mètres depuis le coin sud-ouest de la zone
+  const [X, Y] = SYS === "LV95" ? gpsVersLv95(lat, lon) : gpsVersL93(lat, lon);
+  return [X - ORIG[0], Y - ORIG[1]];
+}
+// Un point GPS tel qu'on le copie : « 42.8875, -0.561639 », « 42,8875 ; -0,561639 »,
+// « 42°53'15.0"N 0°33'41.9"W » (O accepté pour ouest). Même règle que gps.py dans Blender.
+const NB = "\\d+(?:[.,]\\d+)?";
+const DMS = new RegExp(`(${NB})\\s*°?\\s*(?:(${NB})\\s*['′’]\\s*)?(?:(${NB})\\s*(?:"|″|”|''|“)\\s*)?([NSEOW])`, "gi");
+function lirePointGps(texte) {
+  const s = (texte || "").trim(), n = (v) => (v ? parseFloat(v.replace(",", ".")) : 0);
+  if (!s) throw new Error("case vide");
+  let lat = null, lon = null;
+  const m = [...s.matchAll(DMS)];
+  if (m.length && /[°'′’"″NSEOWnseow]/.test(s)) {
+    for (const [, d, mi, se, l] of m) {
+      const v = n(d) + n(mi) / 60 + n(se) / 3600, L = l.toUpperCase();
+      if ("NS".includes(L)) lat = L === "S" ? -v : v; else lon = "WO".includes(L) ? -v : v;
+    }
+    if (lat === null || lon === null) throw new Error(`« ${s} » : il faut la latitude (N ou S) et la longitude (E ou W)`);
+  } else {
+    const nb = s.match(new RegExp(`[-+−]?${NB}`, "g")) || [];
+    if (nb.length !== 2) throw new Error(`« ${s} » : il faut deux nombres, la latitude puis la longitude (par exemple 42.8875, -0.561639)`);
+    [lat, lon] = nb.map((v) => parseFloat(v.replace("−", "-").replace(",", ".")));
+  }
+  if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) throw new Error(`« ${s} » : latitude ou longitude impossible`);
+  return [lat, lon];
+}
+function versGps(x, y) {
+  if (!ORIG) return null;
+  return SYS === "LV95" ? lv95VersGps(x + ORIG[0], y + ORIG[1]) : l93VersGps(x + ORIG[0], y + ORIG[1]);
+}
+function cap(g1, g2) {   // 0 = nord géographique
+  const p1 = rad(g1[0]), p2 = rad(g2[0]), dl = rad(g2[1] - g1[1]);
+  return (deg(Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl))) + 360) % 360;
+}
+
+// ------------------------------------------------------------------ tendre une slackline dans la page
+// Toucher le relief deux fois : premier ancrage, puis second. Un cercle (rayon réglable) entoure le
+// premier ancrage pour voir où le second peut aller. Les lignes restent jusqu'à la fermeture de la page.
+const COUL_POSE = 0xe24a16, COUL_CERCLE = 0xd91abf, COUL_NIVEAU = 0x0d8bff;
+const matNiveau = new THREE.MeshBasicMaterial({ color: COUL_NIVEAU, side: THREE.DoubleSide });
+const memeAltitude = () => $("b-meme").classList.contains("actif");
+let niveauCache = { cle: "", segs: [] };
+
+// Morceaux de la courbe de niveau à l'altitude z (carrés de la grille traversés), à moins de `rayon` du centre.
+function segmentsNiveau(c, z, rayon) {
+  const cle = `${c[0]},${c[1]},${z},${rayon}`;
+  if (niveauCache.cle === cle) return niveauCache.segs;
+  const segs = [], r2 = rayon * rayon;
+  const i0 = Math.max(0, Math.floor((c[0] - rayon) / PAS_X)), i1 = Math.min(NX - 2, Math.ceil((c[0] + rayon) / PAS_X));
+  const j0 = Math.max(0, Math.floor((c[1] - rayon) / PAS_Y)), j1 = Math.min(NY - 2, Math.ceil((c[1] + rayon) / PAS_Y));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x0 = i * PAS_X, y0 = j * PAS_Y;
+    const v = [Z[j * NX + i], Z[j * NX + i + 1], Z[(j + 1) * NX + i + 1], Z[(j + 1) * NX + i]];
+    const coins = [[x0, y0], [x0 + PAS_X, y0], [x0 + PAS_X, y0 + PAS_Y], [x0, y0 + PAS_Y]];
+    const pts = [];
+    for (let k = 0; k < 4; k++) {
+      const a = v[k] - z, b = v[(k + 1) % 4] - z;
+      if ((a < 0) !== (b < 0)) {
+        const f = a / (a - b), p = coins[k], q = coins[(k + 1) % 4];
+        pts.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+      }
+    }
+    for (let k = 0; k + 1 < pts.length; k += 2) {
+      const mx = (pts[k][0] + pts[k + 1][0]) / 2, my = (pts[k][1] + pts[k + 1][1]) / 2;
+      if ((mx - c[0]) ** 2 + (my - c[1]) ** 2 <= r2 && dansForme(mx, my)) segs.push([pts[k], pts[k + 1]]);
+    }
+  }
+  niveauCache = { cle, segs };
+  return segs;
+}
+function rubanNiveau(segs, z) {   // un ruban bleu posé à plat sur la courbe de niveau
+  const w = Math.max(0.6, taille / 350), pos = new Float32Array(segs.length * 12), idx = [];
+  const yv = versY(z) + w * 0.6;
+  segs.forEach(([p, q], k) => {
+    const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
+    const c = [[p[0] + nx, p[1] + ny], [p[0] - nx, p[1] - ny], [q[0] - nx, q[1] - ny], [q[0] + nx, q[1] + ny]];
+    c.forEach(([x, y], n) => { pos[k * 12 + n * 3] = versX(x); pos[k * 12 + n * 3 + 1] = yv; pos[k * 12 + n * 3 + 2] = versZ(y); });
+    idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return new THREE.Mesh(g, matNiveau);
+}
+function texteEcart(ecart, tol) {
+  if (Math.abs(ecart) <= tol) return `OK : ${frn(Math.abs(ecart))} m d'écart (permis : ${frn(tol)} m)`;
+  return `${frn(Math.abs(ecart))} m ${ecart > 0 ? "trop haut" : "trop bas"} (écart permis : ${frn(tol)} m)`;
+}
+const matPose = new THREE.MeshStandardMaterial({ color: COUL_POSE, emissive: COUL_POSE, emissiveIntensity: 0.5, roughness: 0.5 });
+const matCercle = new THREE.MeshStandardMaterial({ color: COUL_CERCLE, emissive: COUL_CERCLE, emissiveIntensity: 0.6, roughness: 0.6 });
+const poses = [];            // { a: [x, y], b: [x, y], tube, boules, etiq: [nom, nom] }
+let premier = null, enPose = false, cercleObjets = [];
+const centreCercle = () => premier || (poses.length ? poses[poses.length - 1].a : null);
+
+function calculLigne(a, b) {
+  const h = +$("hanc").value, aff = +$("aff").value;
+  const za = altitude(a[0], a[1]), zb = altitude(b[0], b[1]);
+  const portee = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), 1e-6), fleche = portee * aff / 100;
+  const pts = [];
+  for (let i = 0; i <= 96; i++) {
+    const f = i / 96;
+    pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, za + h + (zb - za) * f - 4 * fleche * f * (1 - f)]);
+  }
+  const ga = versGps(a[0], a[1]), gb = versGps(b[0], b[1]), dz = zb - za;
+  return { pts, za, zb, h, portee, fleche, dz, ga, gb,
+    ancrages: Math.hypot(portee, dz), inclinaison: deg(Math.atan2(dz, portee)), pente: 100 * dz / portee,
+    azimut: ga && gb ? cap(ga, gb) : (deg(Math.atan2(b[0] - a[0], b[1] - a[1])) + 360) % 360,
+    angle: deg(Math.atan2(4 * fleche, portee)) };
+}
+const rayonTube = () => Math.max(0.25, taille / 1500);
+function etiquette(texte) {
+  const el = document.createElement("div");
+  el.className = "nom pose";
+  el.textContent = texte;
+  calqueNoms.appendChild(el);
+  const tige = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+    new THREE.LineBasicMaterial({ color: COUL_POSE }));
+  scene.add(tige);
+  const t = { nom: texte, nature: "pose", x: 0, y: 0, z: 0, el, tige, pose: true };
+  noms.push(t);
+  return t;
+}
+function placerEtiquette(t, x, y, z) {
+  t.x = x; t.y = y; t.z = z;
+  t.haut = new THREE.Vector3(versX(x), versY(z) + taille / 25, versZ(y));
+  t.tige.geometry.setFromPoints([new THREE.Vector3(versX(x), versY(z), versZ(y)), t.haut]);
+}
+function placerPoses() {
+  const r = rayonTube();
+  poses.forEach((p, k) => {
+    const c = calculLigne(p.a, p.b);
+    p.c = c;
+    const v = c.pts.map(([x, y, z]) => new THREE.Vector3(versX(x), versY(z), versZ(y)));
+    p.tube.geometry.dispose();
+    p.tube.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v), 120, r, 8, false);
+    p.boules[0].position.copy(v[0]); p.boules[1].position.copy(v[v.length - 1]);
+    for (const b of p.boules) b.scale.set(r * 2.5, r * 2.5, r * 2.5);
+    p.etiq[0].el.textContent = `${k + 1}A · ${Math.round(c.za + c.h)} m`;
+    p.etiq[1].el.textContent = `${k + 1}B · ${Math.round(c.zb + c.h)} m`;
+    placerEtiquette(p.etiq[0], p.a[0], p.a[1], c.za + c.h);
+    placerEtiquette(p.etiq[1], p.b[0], p.b[1], c.zb + c.h);
+  });
+  placerCercle();
+  listerPoses();
+}
+function placerCercle() {
+  for (const o of cercleObjets) { scene.remove(o); o.geometry.dispose(); }
+  cercleObjets = [];
+  const c = centreCercle();
+  if (c && memeAltitude()) {             // ligne bleue : là où le terrain est à l'altitude du 1er ancrage
+    const z = altitude(c[0], c[1]), segs = segmentsNiveau(c, z, +$("rayon").value);
+    if (segs.length) { const o = rubanNiveau(segs, z); scene.add(o); cercleObjets.push(o); }
+  }
+  if (!c || !$("b-cercle").classList.contains("actif")) return;
+  const rayon = +$("rayon").value, n = 240, morceaux = [[]];
+  for (let i = 0; i <= n; i++) {          // le cercle posé sur le relief, coupé au bord du socle
+    const a = 2 * Math.PI * i / n, x = c[0] + rayon * Math.cos(a), y = c[1] + rayon * Math.sin(a);
+    if (dansForme(x, y)) morceaux[morceaux.length - 1].push(new THREE.Vector3(versX(x), versY(altitude(x, y)) + 0.6 * exag, versZ(y)));
+    else if (morceaux[morceaux.length - 1].length) morceaux.push([]);
+  }
+  for (const m of morceaux) if (m.length >= 2) {
+    const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(m), m.length * 2, rayonTube() * 0.8, 6, false), matCercle);
+    scene.add(o);
+    cercleObjets.push(o);
+  }
+  const z = altitude(c[0], c[1]), mat = new THREE.Mesh(new THREE.CylinderGeometry(rayonTube(), rayonTube(), taille / 40, 6), matCercle);
+  mat.position.set(versX(c[0]), versY(z) + taille / 80, versZ(c[1]));   // petit mât au centre, comme dans Blender
+  scene.add(mat);
+  cercleObjets.push(mat);
+}
+function texteGps(g, z) { return g ? `${g[0].toFixed(6)}, ${g[1].toFixed(6)}` : "(position GPS inconnue)"; }
+function listerPoses() {
+  const boite = $("mes-lignes");
+  boite.replaceChildren();
+  poses.forEach((p, k) => {
+    const c = p.c, d = document.createElement("div");
+    d.className = "ligne-posee";
+    const haut = c.dz > 0 ? "B" : "A";
+    const pente = Math.abs(c.dz) < 0.05 ? "pente 0°" : `pente ${frn(Math.abs(c.inclinaison))}° (${frn(Math.abs(c.pente))} %), ${haut} plus haut de ${frn(Math.abs(c.dz))} m`;
+    const titre = document.createElement("b");
+    titre.textContent = `Ligne ${k + 1} : portée ${frn(c.portee, 0)} m, flèche ${frn(c.fleche)} m`;
+    const infos = document.createElement("div");
+    infos.textContent = `D'ancrage à ancrage ${frn(c.ancrages)} m · ${pente} · orientation A → B ${Math.round(c.azimut)}° `
+      + `(${CARD16[Math.round(c.azimut / 22.5) % 16]}) · angle aux ancrages ${frn(c.angle)}°`;
+    d.append(titre, infos);
+    for (const [lettre, g, z] of [["A", c.ga, c.za], ["B", c.gb, c.zb]]) {
+      const ligne = document.createElement("div"), champ = document.createElement("input"), bouton = document.createElement("button");
+      ligne.className = "gps";
+      champ.readOnly = true;
+      champ.value = texteGps(g);
+      champ.title = `Ancrage ${lettre} (sol à ${Math.round(z)} m)`;
+      bouton.textContent = `Copier ${lettre}`;
+      bouton.onclick = async () => {
+        try { await navigator.clipboard.writeText(champ.value); bouton.textContent = "Copié"; }
+        catch (e) { champ.focus(); champ.select(); bouton.textContent = "Ctrl+C"; }
+        setTimeout(() => { bouton.textContent = `Copier ${lettre}`; }, 1600);
+      };
+      const nomA = document.createElement("span");
+      nomA.textContent = `${lettre} ${Math.round(z)} m`;
+      ligne.append(nomA, champ, bouton);
+      d.append(ligne);
+    }
+    const retirer = document.createElement("button");
+    retirer.textContent = "Retirer cette ligne";
+    retirer.style.marginTop = "6px";
+    retirer.onclick = () => retirerPose(k);
+    d.append(retirer);
+    boite.append(d);
+  });
+  $("b-effacer").hidden = poses.length === 0;
+}
+function retirerPose(k) {
+  const p = poses[k];
+  scene.remove(p.tube, ...p.boules);
+  p.tube.geometry.dispose();
+  for (const t of p.etiq) { t.el.remove(); scene.remove(t.tige); noms.splice(noms.indexOf(t), 1); }
+  poses.splice(k, 1);
+  placerPoses();
+  dessiner();
+}
+function poserAncrage(x, y) {            // x, y en mètres depuis le coin sud-ouest
+  if (!dansForme(x, y)) return false;
+  if (!premier) {
+    premier = [x, y];
+    consigne(`Premier ancrage à ${Math.round(altitude(x, y))} m : touchez le second (Échap : annuler)`);
+  } else {
+    if (Math.hypot(x - premier[0], y - premier[1]) < 1) return false;
+    if (memeAltitude()) {
+      const ecart = altitude(x, y) - altitude(premier[0], premier[1]), tol = +$("tol").value;
+      if (Math.abs(ecart) > tol) {
+        consigne(`Refusé : ${texteEcart(ecart, tol)} · visez la ligne bleue (Échap : annuler)`);
+        return false;
+      }
+    }
+    const tube = new THREE.Mesh(new THREE.BufferGeometry(), matPose);
+    tube.castShadow = true;
+    const boules = [0, 1].map(() => { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), matPose); scene.add(b); return b; });
+    scene.add(tube);
+    poses.push({ a: premier, b: [x, y], tube, boules, etiq: [etiquette(""), etiquette("")] });
+    premier = null;
+    consigne(enPose ? "Ligne tendue. Touchez un autre premier ancrage, ou « Tendre une slackline » pour arrêter." : "");
+  }
+  placerPoses();
+  dessiner();
+  return true;
+}
+function tendreGps(texteA, texteB) {      // renvoie "" si c'est fait, sinon le message d'erreur
+  if (!ORIG) return "position de la zone inconnue : coordonnées GPS indisponibles";
+  const pts = [];
+  for (const [lettre, texte] of [["A", texteA], ["B", texteB]]) {
+    try {
+      const [lat, lon] = lirePointGps(texte), [x, y] = gpsVersZone(lat, lon);
+      if (!dansForme(x, y)) return `Point ${lettre} : ${lat.toFixed(6)}, ${lon.toFixed(6)} est en dehors de la maquette`;
+      pts.push([x, y]);
+    } catch (e) { return `Point ${lettre} : ${e.message}`; }
+  }
+  if (Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) < 1) return "Les points A et B sont au même endroit";
+  const meme = memeAltitude();
+  premier = null;
+  $("b-meme").classList.remove("actif");   // les points GPS sont pris tels quels, même s'ils ne sont pas à la même altitude
+  poserAncrage(pts[0][0], pts[0][1]);
+  poserAncrage(pts[1][0], pts[1][1]);
+  $("b-meme").classList.toggle("actif", meme);
+  placerCercle();
+  dessiner();
+  return "";
+}
+function consigne(texte) { $("bandeau").textContent = texte; $("bandeau").hidden = !texte; }
+function modePose(actif) {
+  enPose = actif;
+  $("b-poser").classList.toggle("actif", actif);
+  if (!actif) premier = null;
+  consigne(actif ? "Touchez le relief au premier ancrage" : "");
+  placerCercle();
+  dessiner();
+}
+
+// Le relief sous le doigt ou la souris : on avance le long du rayon de vue jusqu'à passer sous le terrain.
+function pointSousEcran(cx, cy) {
+  const r = rendu.domElement.getBoundingClientRect();
+  const o = camera.position.clone();
+  const d = new THREE.Vector3(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1, 0.5)
+    .unproject(camera).sub(o).normalize();
+  const pas = Math.min(PAS_X, PAS_Y) * 0.5, fin = taille * 12;
+  const dessous = (t) => {
+    const x = o.x + d.x * t + S.cx, y = S.cy - (o.z + d.z * t);
+    return x >= 0 && x <= W && y >= 0 && y <= H && o.y + d.y * t <= versY(altitude(x, y));
+  };
+  for (let t = pas, avant = 0; t < fin; avant = t, t += pas) {
+    if (!dessous(t)) continue;
+    let a = avant, b = t;
+    for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (dessous(m)) b = m; else a = m; }
+    const x = o.x + d.x * b + S.cx, y = S.cy - (o.z + d.z * b);
+    return dansForme(x, y) ? [x, y] : null;
+  }
+  return null;
+}
+let appui = null, dernierSurvol = 0;
+rendu.domElement.addEventListener("pointerdown", (e) => { appui = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+rendu.domElement.addEventListener("pointerup", (e) => {
+  if (!enPose || !appui) return;
+  const bouge = Math.hypot(e.clientX - appui.x, e.clientY - appui.y), duree = performance.now() - appui.t;
+  appui = null;
+  if (bouge > 8 || duree > 700) return;      // c'était un glisser (tourner la vue), pas une touche
+  const p = pointSousEcran(e.clientX, e.clientY);
+  if (p) poserAncrage(p[0], p[1]);
+});
+rendu.domElement.addEventListener("pointermove", (e) => {
+  if (!enPose || !premier || e.buttons || performance.now() - dernierSurvol < 90) return;
+  dernierSurvol = performance.now();
+  const p = pointSousEcran(e.clientX, e.clientY);
+  if (!p) return;
+  const dist = Math.hypot(p[0] - premier[0], p[1] - premier[1]), za = altitude(premier[0], premier[1]), z = altitude(p[0], p[1]);
+  consigne(`Ici : ${Math.round(dist)} m de l'ancrage A (à plat) · ${Math.round(z)} m d'altitude (${z >= za ? "+" : "−"}${frn(Math.abs(z - za))} m)`
+    + (memeAltitude() ? ` · ${texteEcart(z - za, +$("tol").value)}` : ""));
+});
+addEventListener("keydown", (e) => { if (e.key === "Escape" && premier) { premier = null; modePose(enPose); } });
+window.__relief = { poserAncrage, modePose, poses, versGps, tendreGps, lirePointGps, gpsVersZone, segmentsNiveau };
+window.__altitude = altitude;   // pour les tests
+
+function placerTout() {
+  for (let k = 0; k < zReel.length; k++) pos[k * 3 + 1] = versY(zReel[k]);
+  geo.attributes.position.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  for (let t = 0; t <= contour.length; t++) {
+    const [x, y] = contour[t % contour.length], a = t * 6;
+    posParoi[a] = posParoi[a + 3] = versX(x); posParoi[a + 2] = posParoi[a + 5] = versZ(y);
+    posParoi[a + 1] = versY(altitude(x, y)) - 0.05 * exag; posParoi[a + 4] = 0;
+  }
+  geoParoi.attributes.position.needsUpdate = true;
+  geoParoi.computeVertexNormals();
+  geoParoi.computeBoundingSphere();
+  const tige = taille / 25;
+  for (const t of noms) {
+    t.haut = new THREE.Vector3(versX(t.x), versY(t.z) + tige, versZ(t.y));
+    t.tige.geometry.setFromPoints([new THREE.Vector3(versX(t.x), versY(t.z), versZ(t.y)), t.haut]);
+  }
+  if (slack) {
+    const [a, b] = reperes, pts = [], m = 80, fleche = 0.03 * Math.hypot(b.x - a.x, b.y - a.y);
+    for (let t = 0; t <= m; t++) {
+      const f = t / m, z = a.z + 1 + (b.z - a.z) * f - fleche * 4 * f * (1 - f);
+      pts.push(new THREE.Vector3(versX(a.x + (b.x - a.x) * f), versY(z), versZ(a.y + (b.y - a.y) * f)));
+    }
+    slack.geometry.setFromPoints(pts);
+  }
+  placerArbres();
+  placerPoses();
+  const epaisseurMin = taille / 1500;                 // reste visible de loin, même si la vraie sangle fait 2,5 cm
+  for (const s of slacklines) {
+    const pts = s.points.map(([x, y, z]) => new THREE.Vector3(versX(x), versY(z), versZ(y)));
+    const r = Math.max(s.epaisseur_m / 2, epaisseurMin);
+    s.tube.geometry.dispose();
+    s.tube.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(32, pts.length * 2), r, 8, false);
+    s.boules[0].position.copy(pts[0]); s.boules[1].position.copy(pts[pts.length - 1]);
+    for (const b of s.boules) b.scale.set(r * 2.5, r * 2.5, r * 2.5);
+  }
+}
+
+// ------------------------------------------------------------------ couleurs : herbe/roche/neige et altitudes
+function bruit(x, y) { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); }
+function bruitDoux(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  return (bruit(i, j) * (1 - su) + bruit(i + 1, j) * su) * (1 - sv) + (bruit(i, j + 1) * (1 - su) + bruit(i + 1, j + 1) * su) * sv;
+}
+const lisse = (x, a, b) => Math.min(1, Math.max(0, (x - a) / Math.max(b - a, 1e-6)));
+const mix = (c1, c2, f) => [c1[0] + (c2[0] - c1[0]) * f, c1[1] + (c2[1] - c1[1]) * f, c1[2] + (c2[2] - c1[2]) * f];
+const lin = (c) => c.map((v) => Math.pow(v, 2.2));
+const HERBE = lin([0.27, 0.38, 0.15]), HERBE2 = lin([0.45, 0.52, 0.24]), ROCHE = lin([0.55, 0.53, 0.49]),
+  ROCHE2 = lin([0.70, 0.68, 0.63]), NEIGE = lin([0.95, 0.96, 0.98]);
+const RAMPE = [[0, [0.13, 0.27, 0.10]], [0.22, [0.38, 0.52, 0.22]], [0.45, [0.80, 0.74, 0.46]],
+  [0.68, [0.58, 0.40, 0.25]], [0.86, [0.62, 0.60, 0.58]], [1, [0.97, 0.97, 0.98]]].map(([p, c]) => [p, lin(c)]);
+let limiteRoche = R.zmin + 0.65 * (R.zmax - R.zmin), limiteNeige = R.zmin + 0.92 * (R.zmax - R.zmin);
+
+function colorer(mode) {
+  for (let j = 0; j < lignes; j++) for (let i = 0; i < cols; i++) {
+    const k = j * cols + i, x = i * PAS * PAS_X, y = j * PAS * PAS_Y, z = zReel[k];
+    let c;
+    if (mode === "altitudes") {
+      const t = (z - R.zmin) / Math.max(R.zmax - R.zmin, 1);
+      let a = 0; while (a < RAMPE.length - 2 && RAMPE[a + 1][0] < t) a++;
+      c = mix(RAMPE[a][1], RAMPE[a + 1][1], lisse(t, RAMPE[a][0], RAMPE[a + 1][0]));
+    } else {
+      const b = bruitDoux(x / 18, y / 18) * 0.65 + bruitDoux(x / 4, y / 4) * 0.35 - 0.5, zb = z + b * 40;
+      const pente = lisse(raideur[k], 0.27, 0.43);
+      const roche = Math.max(lisse(zb, limiteRoche - 60, limiteRoche + 60), pente);
+      const neige = lisse(zb, limiteNeige - 40, limiteNeige + 40) * (1 - lisse(raideur[k], 0.45, 0.6));
+      c = mix(mix(mix(HERBE, HERBE2, b + 0.5), mix(ROCHE, ROCHE2, b + 0.5), roche), NEIGE, neige);
+    }
+    couleurs[k * 3] = c[0]; couleurs[k * 3 + 1] = c[1]; couleurs[k * 3 + 2] = c[2];
+  }
+  geo.attributes.color.needsUpdate = true;
+}
+
+// ------------------------------------------------------------------ lumière et vue
+function placerSoleil() {
+  const e = THREE.MathUtils.degToRad(+$("hauteur").value), a = THREE.MathUtils.degToRad(+$("direction").value);
+  const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+  const centre = new THREE.Vector3(0, versY((R.zmin + R.zmax) / 2), 0), d = taille * 2;
+  soleil.target.position.copy(centre);
+  soleil.position.copy(centre).addScaledVector(dir, d);
+  const cam = soleil.shadow.camera, r = taille * 0.75 + (R.zmax - R.zmin) * exag;
+  cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = Math.max(0.1, d - r * 1.5); cam.far = d + r * 1.5;
+  cam.updateProjectionMatrix();
+  $("v-hauteur").textContent = $("hauteur").value + "°";
+  const points = ["nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest"];
+  $("v-direction").textContent = `${$("direction").value}° (${points[Math.round(+$("direction").value / 45) % 8]})`;
+  dessiner();
+}
+function recentrer() {
+  const cible = new THREE.Vector3(0, versY((R.zmin + R.zmax) / 2) * 0.8, 0);
+  controles.target.copy(cible);
+  const az = THREE.MathUtils.degToRad(200), el = THREE.MathUtils.degToRad(32), d = taille * (innerWidth < innerHeight ? 1.9 : 1.25);
+  camera.position.set(cible.x + Math.sin(az) * Math.cos(el) * d, cible.y + Math.sin(el) * d, cible.z - Math.cos(az) * Math.cos(el) * d);
+  controles.minDistance = taille * 0.05; controles.maxDistance = taille * 6;
+  controles.update();
+  dessiner();
+}
+
+// ------------------------------------------------------------------ interface
+let style = R.photo ? "photo" : "nature";
+function choisirStyle(s) {
+  style = s;
+  for (const b of document.querySelectorAll("#styles button")) b.classList.toggle("actif", b.dataset.style === s);
+  $("reglages-nature").hidden = s !== "nature";
+  if (s === "nature" || s === "altitudes") colorer(s);
+  terrain.material = s === "photo" ? matPhoto : s === "platre" ? matPlatre : matCouleurs;
+  dessiner();
+}
+if (!R.photo) document.querySelector('#styles [data-style="photo"]').remove();
+for (const b of document.querySelectorAll("#styles button")) b.onclick = () => choisirStyle(b.dataset.style);
+
+const pasAlt = Math.max(1, Math.round((R.zmax - R.zmin) / 200));
+for (const [id, val] of [["roche", limiteRoche], ["neige", limiteNeige]]) {
+  const c = $(id); c.min = Math.floor(R.zmin - 50); c.max = Math.ceil(R.zmax + 50); c.step = pasAlt; c.value = Math.round(val);
+  $("v-" + id).textContent = c.value + " m";
+  c.oninput = () => { $("v-" + id).textContent = c.value + " m";
+    if (id === "roche") limiteRoche = +c.value; else limiteNeige = +c.value; colorer("nature"); dessiner(); };
+}
+$("hauteur").value = Math.round(R.soleil[0]); $("direction").value = Math.round(R.soleil[1]) % 360;
+$("hauteur").oninput = $("direction").oninput = placerSoleil;
+// Luminosité : règle l'exposition de toute l'image (100 % = réglage d'origine).
+const EXPOSITION = rendu.toneMappingExposure;
+$("lum").oninput = () => { const v = +$("lum").value; rendu.toneMappingExposure = EXPOSITION * v / 100; $("v-lum").textContent = v + " %"; dessiner(); };
+$("v-lum").textContent = "100 %";
+$("b-noms").onclick = () => { $("b-noms").classList.toggle("actif"); dessiner(); };
+$("b-slack").onclick = () => {
+  const vu = $("b-slack").classList.toggle("actif");
+  if (slack) slack.visible = vu;
+  for (const s of slacklines) { s.tube.visible = vu; for (const b of s.boules) b.visible = vu; }
+  $("mesure").hidden = !vu && slacklines.length > 0;
+  dessiner();
+};
+$("b-poser").onclick = () => modePose(!enPose);
+$("b-cercle").onclick = () => { $("b-cercle").classList.toggle("actif"); placerCercle(); dessiner(); };
+$("b-meme").onclick = () => { $("l-tol").hidden = !$("b-meme").classList.toggle("actif"); placerCercle(); dessiner(); };
+$("b-gps").onclick = () => {
+  const err = tendreGps($("gps-a").value, $("gps-b").value);
+  $("err-gps").textContent = err;
+};
+if (!R.origine) $("saisie-gps").hidden = true;
+$("b-effacer").onclick = () => { while (poses.length) retirerPose(poses.length - 1); premier = null; placerCercle(); dessiner(); };
+for (const [id, unite] of [["aff", " %"], ["hanc", " m"], ["rayon", " m"], ["tol", " m"]]) {
+  const maj = () => { $("v-" + id).textContent = frn($(id).value) + unite; };
+  maj();
+  $(id).oninput = () => { maj(); placerPoses(); dessiner(); };
+}
+if (!R.origine) $("aide-poser").textContent += " (Coordonnées GPS indisponibles pour cette zone.)";
+$("b-arbres").onclick = () => {
+  const vu = $("b-arbres").classList.toggle("actif");
+  if (houppiers) houppiers.visible = troncs.visible = vu;
+  dessiner();
+};
+$("b-tourne").onclick = () => { controles.autoRotate = !controles.autoRotate; $("b-tourne").classList.toggle("actif", controles.autoRotate); dessiner(); };
+$("b-recentrer").onclick = recentrer;
+$("ouvrir").onclick = () => $("reglages").classList.toggle("ferme");
+if (mobile) $("reglages").classList.add("ferme");
+
+$("nom").textContent = (R.nom || "Relief").replace(/_/g, " ");
+$("date").textContent = R.acquisition ? `LiDAR HD de l'IGN, survol ${R.acquisition}` : "LiDAR HD de l'IGN";
+
+// ------------------------------------------------------------------ boucle d'affichage (seulement quand il le faut)
+let aDessiner = true;
+function dessiner() { aDessiner = true; }
+controles.addEventListener("change", dessiner);
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); rendu.setSize(innerWidth, innerHeight); dessiner(); });
+const p = new THREE.Vector3();
+function afficherNoms() {
+  const visibles = $("b-noms").classList.contains("actif");
+  for (const t of noms) {
+    const rep = t.nature === "repere", voirSlack = $("b-slack").classList.contains("actif");
+    const montrer = t.pose ? true : t.slack ? voirSlack : visibles || (rep && slack && slack.visible);
+    t.tige.visible = montrer;
+    p.copy(t.haut).project(camera);
+    if (!montrer || p.z > 1) { t.el.style.display = "none"; continue; }
+    t.el.style.display = "";
+    t.el.style.left = ((p.x + 1) / 2) * innerWidth + "px";
+    t.el.style.top = ((1 - p.y) / 2) * innerHeight + "px";
+  }
+}
+function boucle() {
+  requestAnimationFrame(boucle);
+  const bouge = controles.update();
+  if (!aDessiner && !bouge && !controles.autoRotate) return;
+  aDessiner = false;
+  rendu.render(scene, camera);
+  afficherNoms();
+}
+placerTout();
+choisirStyle(style);
+placerSoleil();
+recentrer();
+$("attente").remove();
+boucle();
+</script>
+</body>
+</html>
