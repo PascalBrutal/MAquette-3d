@@ -162,6 +162,7 @@
     <h2>Maquette 3D d'un coin de montagne</h2>
     <p class="intro">Donnez un point GPS et un rayon : la page va chercher chez l'IGN le relief LiDAR HD, la hauteur des arbres,
       la photo aérienne et les noms de lieux, puis construit la maquette. On peut ensuite y tendre des slacklines.
+      Rayon de 50 à 1000 m : au-delà de 400 m, le relief est un peu moins fin (un point tous les 1,5 m à 600 m).
       France seulement. Il faut une connexion Internet.</p>
     <div id="carte"></div>
     <p id="carte-aide">Naviguez sur la carte (glisser, molette ou deux doigts) et cliquez sur l'endroit voulu : le point GPS se remplit
@@ -171,7 +172,7 @@
         <input id="z-point" required autocomplete="off" spellcheck="false" placeholder="42.8875, -0.561639"></label>
       <div class="ligne2">
         <label>Rayon autour du point (m)
-          <input id="z-rayon" type="number" min="50" max="400" step="10" value="300" required></label>
+          <input id="z-rayon" type="number" min="50" max="1000" step="10" value="300" required></label>
         <label>Nom (facultatif)
           <input id="z-nom" autocomplete="off" placeholder="par exemple Portalet"></label>
       </div>
@@ -192,7 +193,7 @@
   const COUCHE_MNT = "IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93";
   const COUCHE_MNH = "IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93";
   const COUCHE_ALTI = "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES";
-  const RAYON_MIN = 50, RAYON_MAX = 400;
+  const RAYON_MIN = 50, RAYON_MAX = 1000, POINTS_MAX = 800;   // au plus 801 points de côté (fluide à l'écran)
   const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI;
 
   // ---- GPS ↔ Lambert-93 (mêmes formules que gps.py du programme)
@@ -346,9 +347,11 @@
   async function construire(lat, lon, rayon, nom) {
     const [cx, cy] = gpsVersL93(lat, lon);
     const x0 = Math.round(cx - rayon), y0 = Math.round(cy - rayon), cote = 2 * rayon;
-    const n = cote + 1, pas = 1;                                         // un point par mètre
-    const b = [x0 - 0.5, y0 - 0.5, x0 + cote + 0.5, y0 + cote + 0.5];    // centres des pixels sur les mètres ronds
+    // un point par mètre jusqu'à 400 m de rayon ; au-delà, un point tous les 1,5 m (600 m), 2,5 m (1000 m)…
+    const pas = Math.max(1, cote / POINTS_MAX), n = Math.round(cote / pas) + 1;
+    const b = [x0 - pas / 2, y0 - pas / 2, x0 + cote + pas / 2, y0 + cote + pas / 2];   // centres des pixels sur la grille
     let source = "LiDAR HD";
+    if (pas > 1) etape(`Grand carré : un point tous les ${pas.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} m`).ok();
     let e = etape("Relief du sol LiDAR HD");
     let z;
     try {
